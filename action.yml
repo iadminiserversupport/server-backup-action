@@ -1,0 +1,32 @@
+name: "Server Backup via rsync"
+description: "Archive and sync a server directory over SSH using rsync"
+author: "iadminiserversupport"
+inputs:
+  source_path:
+    description: "Local directory path to back up"
+    required: true
+  remote_host:
+    description: "Target backup user@host"
+    required: true
+  remote_path:
+    description: "Destination path on the backup server"
+    required: true
+  ssh_private_key:
+    description: "SSH private key used for authentication"
+    required: true
+runs:
+  using: "composite"
+  steps:
+    - name: Configure SSH key
+      shell: bash
+      run: |
+        mkdir -p ~/.ssh
+        chmod 700 ~/.ssh
+        printf '%s\n' "${{ inputs.ssh_private_key }}" > ~/.ssh/backup_key
+        chmod 600 ~/.ssh/backup_key
+        ssh-keyscan -H "$(echo "${{ inputs.remote_host }}" | cut -d@ -f2)" >> ~/.ssh/known_hosts 2>/dev/null || true
+    - name: Run rsync backup
+      shell: bash
+      run: |
+        rsync -az --delete -e "ssh -i ~/.ssh/backup_key -o StrictHostKeyChecking=yes" \
+          "${{ inputs.source_path }}/" "${{ inputs.remote_host }}:${{ inputs.remote_path }}/"
